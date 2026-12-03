@@ -1,6 +1,6 @@
 # SPEC 08 — Juego BLOQUE BUSTER: port de `04-arkanoid`
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06, SPEC 07
 > **Fecha:** 2026-12-03
 > **Objetivo:** Portar `references/started-games/04-arkanoid/` a TypeScript y publicarlo como **BLOQUE BUSTER** (`id: "bloque-buster"`) jugable en `/juegos/bloque-buster/jugar`, integrado en el Reproductor y con leaderboard en Supabase.
