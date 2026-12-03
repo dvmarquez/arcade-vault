@@ -1,16 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { GAMES, seededScores, type ScoreRow } from "@/lib/games";
+import { useEffect, useState } from "react";
+import { formatDate, type Game, type ScoreRow } from "@/lib/games";
 import { useSession } from "@/lib/session";
+import { createClient } from "@/lib/supabase/client";
 
 const TOP_CLASS = [" top1", " top2", " top3"];
 const fmt = (n: number) => n.toLocaleString("es-ES");
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-function PodiumSlot({ row, place }: { row: ScoreRow; place: "gold" | "silver" | "bronze" }) {
+function PodiumSlot({ row, place }: { row: ScoreRow | undefined; place: "gold" | "silver" | "bronze" }) {
   const gold = place === "gold";
+  // Hueco vacío cuando el juego tiene menos de 3 jugadores en el ranking.
+  if (!row) {
+    return (
+      <div className={"podium-slot " + place}>
+        <div className="rank-num" style={gold ? { fontSize: 36, marginTop: 4 } : undefined}>
+          —
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={"podium-slot " + place}>
       {gold && (
@@ -30,19 +41,48 @@ function PodiumSlot({ row, place }: { row: ScoreRow; place: "gold" | "silver" | 
   );
 }
 
-export function HallOfFame() {
-  const { user, scores } = useSession();
-  const [tab, setTab] = useState(GAMES[0].id);
-  const game = GAMES.find((g) => g.id === tab) ?? GAMES[0];
-  const rows = seededScores(tab.length * 23 + 7, 12);
+/** Mejor marca del jugador de la sesión en un juego, leída desde el navegador. */
+function usePlayerBest(gameId: string, player: string | undefined): ScoreRow | null {
+  // El resultado se guarda con la clave de la consulta: si cambia la pestaña o el
+  // usuario, no se muestra una marca de otra consulta mientras llega la nueva.
+  const [result, setResult] = useState<{ key: string; row: ScoreRow | null } | null>(null);
+  const key = player ? `${gameId}|${player}` : null;
 
-  // Mejor marca guardada (av_scores) del usuario actual para el juego seleccionado.
-  const best = user
-    ? scores
-        .filter((s) => s.game === tab && s.name === user.name)
-        .reduce<(typeof scores)[number] | null>((a, s) => (a && a.score >= s.score ? a : s), null)
-    : null;
-  const bestRank = best ? rows.filter((r) => r.score > best.score).length + 1 : 0;
+  useEffect(() => {
+    if (!key || !player) return;
+    let cancelled = false;
+    createClient()
+      .from("leaderboard")
+      .select("player, score, created_at, rank")
+      .eq("game_id", gameId)
+      .eq("player", player)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) console.error("TU MEJOR MARCA:", error.message);
+        setResult({
+          key,
+          row: data
+            ? { rank: data.rank ?? 0, name: data.player, score: data.score, date: formatDate(data.created_at) }
+            : null,
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [key, gameId, player]);
+
+  return result && result.key === key ? result.row : null;
+}
+
+export function HallOfFame({ games, boards }: { games: Game[]; boards: Record<string, ScoreRow[]> }) {
+  const { user } = useSession();
+  const [tab, setTab] = useState(games[0]?.id ?? "");
+  const game = games.find((g) => g.id === tab) ?? games[0];
+  const rows = boards[tab] ?? [];
+  const best = usePlayerBest(tab, user?.name);
+
+  if (!game) return null;
 
   return (
     <div className="av-hall fade-in">
@@ -54,7 +94,7 @@ export function HallOfFame() {
       </div>
 
       <div className="hall-tabs">
-        {GAMES.map((g) => (
+        {games.map((g) => (
           <button
             key={g.id}
             type="button"
@@ -97,7 +137,7 @@ export function HallOfFame() {
             <div className="tr you-label">▸ TU MEJOR MARCA EN {game.title}</div>
             <div className="tr you" style={{ animationDelay: `${rows.length * 50 + 50}ms` }}>
               <div className="rk" style={{ color: "var(--yellow)" }}>
-                #{pad2(bestRank)}
+                #{pad2(best.rank)}
               </div>
               <div className="pl" style={{ color: "var(--yellow)" }}>
                 {user.name}
@@ -105,9 +145,7 @@ export function HallOfFame() {
               <div className="sc" style={{ color: "var(--yellow)", textShadow: "0 0 6px rgba(245,255,0,0.5)" }}>
                 {fmt(best.score)}
               </div>
-              <div className="dt">
-                {new Date(best.at).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" })}
-              </div>
+              <div className="dt">{best.date}</div>
             </div>
           </>
         )}
