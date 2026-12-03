@@ -134,7 +134,7 @@ curl http://localhost:3000/api/health
 
 ## Añadir un juego
 
-Una fila en `games` significa «juego publicado y jugable». Para publicar uno nuevo:
+Una fila en `games` significa «juego publicado y jugable». Con Claude Code, `/add-game <carpeta de references/started-games | descripción>` escribe la spec del juego con todos estos pasos y se implementa con `/spec-impl`. A mano, para publicar uno nuevo:
 
 1. Crea una migración nueva e inserta el juego con el siguiente `sort_order` libre:
 

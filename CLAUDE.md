@@ -12,6 +12,8 @@ Arcade Vault is an online platform for playing games and competing for the highe
 
 Work follows Spec Driven Design with the `/spec` and `/spec-impl` skills from https://github.com/Klerith/fernando-skills (install: `npx skills@latest add Klerith/fernando-skills`).
 
+To add a new game (port from `references/started-games/` or designed from scratch) with its leaderboard, run `/add-game` (`.claude/skills/add-game/`): it writes the game spec, which is then implemented with `/spec-impl`.
+
 Always use /frontend-design to design user interface using HTML.
 
 ## Stack and configuration
