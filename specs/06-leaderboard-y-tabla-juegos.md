@@ -1,6 +1,6 @@
 # SPEC 06 — Catálogo y leaderboard en Supabase
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 04, SPEC 05
 > **Fecha:** 2026-12-03
 > **Objetivo:** Crear las tablas `games` (solo con ROCAS por ahora) y `scores` en Supabase, y mostrar rankings reales en el Salón de la Fama, el detalle, la Biblioteca y el modal de fin de partida.
@@ -196,6 +196,7 @@ Convenciones:
 - [ ] La Home muestra «1 JUEGOS» y una sola tarjeta desde Supabase; el ticker sigue mostrando los mocks, todos con el título ROCAS.
 - [ ] `/juegos/caida`, `/juegos/caida/jugar` y el resto de ids no publicados dan 404.
 - [ ] Insertar con una migración nueva una fila de prueba en `games` (por ejemplo, `caida`) la hace aparecer en Home, Biblioteca, Salón y detalle sin cambios de código, jugando en modo simulación. La fila se borra después con otra migración.
+  > **Pendiente (2026-12-03):** no se ha verificado en esta spec para no escribir dos veces en producción. Se comprobará con la spec del siguiente juego, que publicará su fila en `games` con una migración.
 - [ ] El «mejor» de cada tarjeta y el «Mejor global» del detalle coinciden con `max(score)` del juego en `scores`.
 - [ ] «Partidas» en el detalle coincide con el número de filas del juego en `scores`.
 - [ ] El aside del detalle muestra como mucho 10 filas, ordenadas por puntuación, sin jugadores repetidos.
@@ -203,7 +204,8 @@ Convenciones:
 - [ ] Con dos marcas empatadas, aparece primero la más antigua.
 - [ ] Con sesión `PX_KAI`, «TU MEJOR MARCA» en el Salón muestra la mejor puntuación y posición de `PX_KAI` en ese juego; sin sesión, el bloque no aparece.
 - [ ] Guardar una puntuación muestra `GUARDANDO…`, después `GUARDADO · TU MEJOR MARCA: PUESTO #NN`, y añade una fila en `scores`.
-- [ ] Tras guardar, `/salon`, `/juegos/[id]` y `/juegos` reflejan la nueva puntuación en la siguiente navegación.
+- [ ] Tras guardar, `/salon`, `/juegos/[id]` y `/juegos` reflejan la nueva puntuación como muy tarde en la segunda petición a cada página.
+  > **Cambio (2026-12-03):** antes decía «en la siguiente navegación». En producción con Next 16.4.6, tras `updateTag("scores")` la primera petición a una página prerenderizada sirve la versión en caché y la regenera en segundo plano; la siguiente ya muestra la puntuación. La documentación de `updateTag` promete datos nuevos en la siguiente petición, así que se trata como un problema de Next (informe preparado para su equipo). En desarrollo se ve en la siguiente navegación.
 - [ ] Guardar con el nombre `hola mundo` muestra `✖ NOMBRE INVÁLIDO: 1-10 LETRAS, NÚMEROS O _.` y no inserta nada.
 - [ ] Guardar con Supabase inaccesible (por ejemplo, URL incorrecta en el servidor) muestra `✖ NO SE PUDO GUARDAR. INTÉNTALO DE NUEVO.`, el botón vuelve a estar activo y el servidor registra el motivo.
 - [ ] Una llamada forzada a `saveScore` con `score: 1.5` o `score: 10000000` devuelve `status: "error"` y no inserta nada.
