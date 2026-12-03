@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition, type ComponentType, type CSSProperties } from "react";
 import { saveScore, type SaveScoreResult } from "@/app/juegos/[id]/jugar/actions";
+import { BloqueBusterScreen } from "@/components/bloque-buster-screen";
 import { CaidaScreen } from "@/components/caida-screen";
 import { RocasScreen } from "@/components/rocas-screen";
+import { BLOQUE_BUSTER_CONTROLS } from "@/lib/bloque-buster/constants";
 import { CAIDA_CONTROLS } from "@/lib/caida/constants";
 import type { GameCallbacks, GameStats } from "@/lib/game-engine";
 import type { Game } from "@/lib/games";
@@ -28,6 +30,7 @@ interface GameScreenEntry {
 const GAME_SCREENS: Partial<Record<string, GameScreenEntry>> = {
   rocas: { Screen: RocasScreen, controls: ROCAS_CONTROLS },
   caida: { Screen: CaidaScreen, controls: CAIDA_CONTROLS },
+  "bloque-buster": { Screen: BloqueBusterScreen, controls: BLOQUE_BUSTER_CONTROLS },
 };
 
 // La simulación siempre tiene vidas; un juego real puede no informarlas.
