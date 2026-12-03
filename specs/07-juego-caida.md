@@ -1,6 +1,6 @@
 # SPEC 07 — Juego CAÍDA: port de `03-tetris`
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-03
 > **Objetivo:** Portar `references/started-games/03-tetris/` a TypeScript y publicarlo como **CAÍDA** (`id: "caida"`) jugable en `/juegos/caida/jugar`, integrado en el Reproductor y con leaderboard en Supabase.
