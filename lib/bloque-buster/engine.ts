@@ -3,11 +3,21 @@
 
 import {
   BALL_SIZE,
+  BAND_BG,
+  BG,
   BLOCK_H,
   BLOCK_POINTS,
   BLOCK_W,
+  BORDER,
   COLS,
+  FIELD_X,
+  FIELD_Y,
+  H,
   HEIGHT,
+  HINT_COLOR,
+  HINT_FONT,
+  HINT_TEXT,
+  HINT_Y,
   HUD_HEIGHT,
   MAX_BOUNCE_ANGLE,
   MAX_DT,
@@ -16,11 +26,18 @@ import {
   PADDLE_W,
   PADDLE_Y,
   START_LIVES,
+  W,
   WALL_TOP,
   WIDTH,
 } from "@/lib/bloque-buster/constants";
 import { BLOCK_CHARS, LEVELS, type BlockColor } from "@/lib/bloque-buster/levels";
-import { EXPLOSION_DURATION } from "@/lib/bloque-buster/sprites";
+import {
+  EXPLOSION_DURATION,
+  EXPLOSION_FRAMES,
+  SPRITES,
+  SPRITESHEET_SRC,
+  type SpriteRect,
+} from "@/lib/bloque-buster/sprites";
 import type { GameCallbacks, GameInstance, GameStats } from "@/lib/game-engine";
 
 interface Block {
@@ -38,6 +55,16 @@ interface Explosion {
   elapsed: number;
 }
 
+const KEY_LEFT = new Set(["ArrowLeft", "KeyA"]);
+const KEY_RIGHT = new Set(["ArrowRight", "KeyD"]);
+/** Teclas que hacen scroll: preventDefault solo sin pausa y con la partida en curso. */
+const NO_SCROLL_KEYS = new Set(["ArrowLeft", "ArrowRight", "Space"]);
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
+}
+
 /** Genera los bloques a partir de las filas ASCII de un nivel ('.' = hueco). */
 function createBlocks(rows: readonly string[]): Block[] {
   const blocks: Block[] = [];
@@ -51,6 +78,10 @@ function createBlocks(rows: readonly string[]): Block[] {
 }
 
 export function createBloqueBusterGame(canvas: HTMLCanvasElement, callbacks: GameCallbacks): GameInstance {
+  const ctxOrNull = canvas.getContext("2d");
+  if (!ctxOrNull) throw new Error("Canvas 2D no disponible");
+  const ctx: CanvasRenderingContext2D = ctxOrNull;
+
   // ── Estado de la partida ────────────────────────────────────────────────────
   let levelIndex = 0; // índice en LEVELS; el HUD recibe levelIndex + 1
   let score = 0;
@@ -220,7 +251,104 @@ export function createBloqueBusterGame(canvas: HTMLCanvasElement, callbacks: Gam
     callbacks.onGameOver(score);
   }
 
+  // ── Input ───────────────────────────────────────────────────────────────────
+  /** Solo se reacciona jugando y sin pausa. */
+  function accepting() {
+    return running && state === "playing";
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (!accepting() || isTypingTarget(e.target)) return;
+    if (e.code === "Space") launchBall();
+    else if (KEY_LEFT.has(e.code)) input.left = true;
+    else if (KEY_RIGHT.has(e.code)) input.right = true;
+    if (NO_SCROLL_KEYS.has(e.code)) e.preventDefault();
+  }
+
+  // Soltar una tecla siempre es seguro: así no queda pegada si el keyup llega en pausa.
+  function onKeyUp(e: KeyboardEvent) {
+    if (KEY_LEFT.has(e.code)) input.left = false;
+    else if (KEY_RIGHT.has(e.code)) input.right = false;
+  }
+
+  /** El keyup puede perderse sin foco: se sueltan las teclas (la pausa es de GamePlayer). */
+  function onBlur() {
+    input.left = false;
+    input.right = false;
+  }
+
+  /** X del cursor: del tamaño mostrado (escalado por CSS) al mundo, y del mundo al campo. */
+  function onMouseMove(e: MouseEvent) {
+    if (!accepting()) return;
+    const rect = canvas.getBoundingClientRect();
+    input.mouseX = (e.clientX - rect.left) * (W / rect.width) - FIELD_X;
+  }
+
+  function onMouseDown() {
+    if (accepting()) launchBall();
+  }
+
+  // ── Dibujo ──────────────────────────────────────────────────────────────────
+  // Sin canvas intermedio: se dibuja directamente desde la imagen cargada.
+  const sheet = new Image();
+  let sheetLoaded = false;
+
+  function drawRect(rect: SpriteRect, x: number, y: number, w: number, h: number) {
+    ctx.drawImage(sheet, rect.sx, rect.sy, rect.sw, rect.sh, x, y, w, h);
+  }
+
+  /** Bandas laterales y borde junto al campo (las paredes), en coordenadas del mundo. */
+  function drawFrame() {
+    ctx.fillStyle = BAND_BG;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = BG;
+    ctx.fillRect(FIELD_X, 0, WIDTH, H);
+    ctx.strokeStyle = BORDER;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(FIELD_X - 1, 0);
+    ctx.lineTo(FIELD_X - 1, H);
+    ctx.moveTo(FIELD_X + WIDTH + 1, 0);
+    ctx.lineTo(FIELD_X + WIDTH + 1, H);
+    ctx.stroke();
+  }
+
+  /** Campo en coordenadas del original: bloques, explosiones, paleta, pelota y ayuda de lanzamiento. */
+  function drawField() {
+    for (const b of blocks) {
+      if (b.alive) drawRect(SPRITES.blocks[b.color], b.x, b.y, BLOCK_W, BLOCK_H);
+    }
+    const frameTime = EXPLOSION_DURATION / 4;
+    for (const ex of explosions) {
+      const frames = EXPLOSION_FRAMES[ex.color];
+      const index = Math.min(frames.length - 1, Math.floor(ex.elapsed / frameTime));
+      drawRect(frames[index], ex.x, ex.y, BLOCK_W, BLOCK_H);
+    }
+    drawRect(SPRITES.paddle, paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H);
+    drawRect(SPRITES.ball, ball.x, ball.y, BALL_SIZE, BALL_SIZE);
+
+    if (ball.stuck && state === "playing") {
+      ctx.fillStyle = HINT_COLOR;
+      ctx.font = HINT_FONT;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(HINT_TEXT, WIDTH / 2, HINT_Y);
+    }
+  }
+
+  function draw() {
+    drawFrame();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(FIELD_X, 0, WIDTH, H);
+    ctx.clip();
+    ctx.translate(FIELD_X, FIELD_Y);
+    drawField();
+    ctx.restore();
+  }
+
   // ── Bucle y ciclo de vida ───────────────────────────────────────────────────
+  let wanted = false; // la plataforma quiere el juego en marcha (resume sin pause posterior)
   let running = false;
   let destroyed = false;
   let rafId = 0;
@@ -238,17 +366,25 @@ export function createBloqueBusterGame(canvas: HTMLCanvasElement, callbacks: Gam
     lastTime = ts;
     update(dt);
     emitStats();
+    draw();
     if (running && state === "playing") rafId = requestAnimationFrame(loop);
   }
 
-  function resume() {
-    if (running || destroyed || state !== "playing") return;
+  /** El bucle solo corre con el spritesheet cargado. */
+  function start() {
+    if (running || destroyed || !wanted || !sheetLoaded || state !== "playing") return;
     running = true;
     lastTime = null; // primer frame con dt = 0: sin salto de tiempo
     rafId = requestAnimationFrame(loop);
   }
 
+  function resume() {
+    wanted = true;
+    start();
+  }
+
   function pause() {
+    wanted = false;
     running = false;
     cancelAnimationFrame(rafId);
     clearInput();
@@ -257,11 +393,29 @@ export function createBloqueBusterGame(canvas: HTMLCanvasElement, callbacks: Gam
   function destroy() {
     pause();
     destroyed = true;
+    sheet.onload = null;
+    sheet.onerror = null;
+    window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("keyup", onKeyUp);
+    window.removeEventListener("blur", onBlur);
+    canvas.removeEventListener("mousemove", onMouseMove);
+    canvas.removeEventListener("mousedown", onMouseDown);
   }
 
-  // Pendiente del paso 3: input (teclado, ratón, blur), carga del spritesheet y dibujo.
-  void canvas;
-  void launchBall;
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onBlur);
+  canvas.addEventListener("mousemove", onMouseMove);
+  canvas.addEventListener("mousedown", onMouseDown);
+
+  sheet.onload = () => {
+    if (destroyed) return;
+    sheetLoaded = true;
+    draw();
+    start();
+  };
+  sheet.onerror = () => console.error(`No se pudo cargar el spritesheet: ${SPRITESHEET_SRC}`);
+  sheet.src = SPRITESHEET_SRC;
 
   loadLevel(0);
   emitStats();
