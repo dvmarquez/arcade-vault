@@ -6,14 +6,26 @@ import type { GameCallbacks, GameInstance, GameStats } from "@/lib/game-engine";
 import {
   BASE_SPEED,
   BG,
+  CELL,
   COLS,
+  FOOD_COLOR,
   FOOD_POINTS,
+  FOOD_PULSE,
+  FOOD_RADIUS,
   FOODS_PER_LEVEL,
+  GRID_COLOR,
   GROW_PER_FOOD,
   H,
+  HEAD_COLOR,
+  HINT_COLOR,
+  HINT_FONT,
+  HINT_TEXT,
+  HINT_Y,
   MAX_DT,
   MAX_SPEED,
   ROWS,
+  SNAKE_COLOR,
+  SNAKE_GLOW,
   SPEED_PER_LEVEL,
   START_DIR,
   START_HEAD,
@@ -37,6 +49,25 @@ const DELTA: Record<Dir, Cell> = {
 };
 
 const OPPOSITE: Record<Dir, Dir> = { up: "down", down: "up", left: "right", right: "left" };
+
+/** Flechas y WASD → dirección. */
+const KEY_DIRS: Partial<Record<string, Dir>> = {
+  ArrowUp: "up",
+  KeyW: "up",
+  ArrowDown: "down",
+  KeyS: "down",
+  ArrowLeft: "left",
+  KeyA: "left",
+  ArrowRight: "right",
+  KeyD: "right",
+};
+
+const NO_SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
+}
 
 /** Velocidad del nivel, en celdas/s. */
 function speed(level: number): number {
@@ -153,11 +184,84 @@ export function createSerpentinaGame(canvas: HTMLCanvasElement, callbacks: GameC
     callbacks.onGameOver(score);
   }
 
+  // ── Input ───────────────────────────────────────────────────────────────────
+  // Solo keydown: cada pulsación es un giro, no hace falta mapa de teclas ni keyup.
+  function onKeyDown(e: KeyboardEvent) {
+    if (!running || state === "over" || isTypingTarget(e.target)) return;
+    const next = KEY_DIRS[e.code];
+    if (!next) return;
+    if (NO_SCROLL_KEYS.has(e.code)) e.preventDefault();
+    queueTurn(next);
+  }
+
   // ── Dibujo ──────────────────────────────────────────────────────────────────
-  // Provisional: el dibujo completo llega en el paso 3.
+  function drawGrid() {
+    ctx.strokeStyle = GRID_COLOR;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 1; x < COLS; x++) {
+      ctx.moveTo(x * CELL + 0.5, 0);
+      ctx.lineTo(x * CELL + 0.5, H);
+    }
+    for (let y = 1; y < ROWS; y++) {
+      ctx.moveTo(0, y * CELL + 0.5);
+      ctx.lineTo(W, y * CELL + 0.5);
+    }
+    ctx.stroke();
+  }
+
+  function drawSnake() {
+    ctx.shadowColor = SNAKE_COLOR;
+    ctx.shadowBlur = SNAKE_GLOW;
+    for (let i = snake.length - 1; i >= 0; i--) {
+      const c = snake[i];
+      ctx.fillStyle = i === 0 ? HEAD_COLOR : SNAKE_COLOR;
+      ctx.fillRect(c.x * CELL + 1, c.y * CELL + 1, CELL - 2, CELL - 2);
+    }
+    ctx.shadowBlur = 0;
+
+    // Ojos: dos puntos desplazados hacia la dirección actual.
+    const head = snake[0];
+    const d = DELTA[dir];
+    const cx = head.x * CELL + CELL / 2 + d.x * 4;
+    const cy = head.y * CELL + CELL / 2 + d.y * 4;
+    // Perpendicular a la dirección, para separar los dos ojos.
+    const px = -d.y * 4;
+    const py = d.x * 4;
+    ctx.fillStyle = BG;
+    for (const s of [1, -1]) {
+      ctx.beginPath();
+      ctx.arc(cx + px * s, cy + py * s, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawFood() {
+    const r = FOOD_RADIUS + FOOD_PULSE * Math.sin(time * 6);
+    ctx.shadowColor = FOOD_COLOR;
+    ctx.shadowBlur = SNAKE_GLOW + 4;
+    ctx.fillStyle = FOOD_COLOR;
+    ctx.beginPath();
+    ctx.arc(food.x * CELL + CELL / 2, food.y * CELL + CELL / 2, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  function drawHint() {
+    ctx.fillStyle = HINT_COLOR;
+    ctx.font = HINT_FONT;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(HINT_TEXT, W / 2, HINT_Y);
+  }
+
   function draw() {
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, W, H);
+    drawGrid();
+    drawFood();
+    drawSnake();
+    if (state === "waiting") drawHint();
   }
 
   // ── Bucle y ciclo de vida ───────────────────────────────────────────────────
@@ -190,7 +294,10 @@ export function createSerpentinaGame(canvas: HTMLCanvasElement, callbacks: GameC
   function destroy() {
     pause();
     destroyed = true;
+    window.removeEventListener("keydown", onKeyDown);
   }
+
+  window.addEventListener("keydown", onKeyDown);
 
   placeFood();
   emitStats();
