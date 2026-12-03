@@ -1,6 +1,6 @@
 # SPEC 05 — Primer juego real: ROCAS (port del juego de asteroides)
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-03
 > **Objetivo:** Portar `references/started-games/02-asteroids/` a TypeScript y montarlo como juego jugable en `/juegos/rocas/jugar`, conectado al HUD, la pausa y el modal de fin del Reproductor existente.
