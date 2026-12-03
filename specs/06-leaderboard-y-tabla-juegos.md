@@ -196,7 +196,7 @@ Convenciones:
 - [ ] La Home muestra «1 JUEGOS» y una sola tarjeta desde Supabase; el ticker sigue mostrando los mocks, todos con el título ROCAS.
 - [ ] `/juegos/caida`, `/juegos/caida/jugar` y el resto de ids no publicados dan 404.
 - [ ] Insertar con una migración nueva una fila de prueba en `games` (por ejemplo, `caida`) la hace aparecer en Home, Biblioteca, Salón y detalle sin cambios de código, jugando en modo simulación. La fila se borra después con otra migración.
-  > **Pendiente (2026-12-03):** no se ha verificado en esta spec para no escribir dos veces en producción. Se comprobará con la spec del siguiente juego, que publicará su fila en `games` con una migración.
+  > **Verificado (2026-12-03, SPEC 07):** la migración `add_game_caida` de SPEC 07 publicó `caida` en `games` y apareció en Home, Biblioteca (también con el filtro `PUZZLE`), Salón y detalle sin cambios en consultas ni páginas. No se usó una fila de prueba: la fila es la definitiva y no se borra. Las listas cacheadas con `"use cache"` muestran la fila nueva cuando caduca su caché (15 min) o tras un build sin caché previa, porque la migración no invalida la etiqueta `games`.
 - [ ] El «mejor» de cada tarjeta y el «Mejor global» del detalle coinciden con `max(score)` del juego en `scores`.
 - [ ] «Partidas» en el detalle coincide con el número de filas del juego en `scores`.
 - [ ] El aside del detalle muestra como mucho 10 filas, ordenadas por puntuación, sin jugadores repetidos.
