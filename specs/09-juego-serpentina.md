@@ -1,6 +1,6 @@
 # SPEC 09 — Juego SERPENTINA: juego original de serpiente en grilla
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06, SPEC 07
 > **Fecha:** 2026-12-03
 > **Objetivo:** Crear un juego original de serpiente en grilla y publicarlo como **SERPENTINA** (`id: "serpentina"`) jugable en `/juegos/serpentina/jugar`, integrado en el Reproductor y con leaderboard en Supabase.
