@@ -56,6 +56,28 @@ export function GamePlayer({ game }: { game: Game }) {
     return () => clearInterval(t);
   }, [entry, over, paused]);
 
+  // Pausa por teclado (P / Escape) y automática al ocultar la pestaña, para todos los juegos.
+  // GamePlayer es el único dueño de la pausa; los motores solo reciben `paused`.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (over || e.repeat || (e.code !== "KeyP" && e.code !== "Escape")) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable))
+        return;
+      e.preventDefault();
+      setPaused((p) => !p);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") setPaused(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [over]);
+
   const onGameOver = (finalScore: number) => {
     setStats((s) => ({ ...s, score: finalScore }));
     setOver(true);
