@@ -1,16 +1,12 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef } from "react";
-import type { GameCallbacks, GameInstance, GameStats } from "@/lib/game-engine";
+import type { GameScreenProps } from "@/components/game-player";
+import type { GameInstance, GameStats } from "@/lib/game-engine";
 import { H, W } from "@/lib/rocas/constants";
 import { createRocasGame } from "@/lib/rocas/engine";
 
-type RocasScreenProps = GameCallbacks & {
-  /** true en pausa o con el modal de fin abierto. */
-  paused: boolean;
-};
-
-export function RocasScreen({ paused, onStats, onGameOver }: RocasScreenProps) {
+export function RocasScreen({ paused, onStats, onGameOver }: GameScreenProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<GameInstance | null>(null);
 
