@@ -1,47 +1,94 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
+import { RocasScreen } from "@/components/rocas-screen";
+import type { GameCallbacks, GameStats } from "@/lib/game-engine";
 import type { Game } from "@/lib/games";
+import { ROCAS_CONTROLS } from "@/lib/rocas/constants";
 import { useSession } from "@/lib/session";
 
-interface Progress {
-  score: number;
-  level: number;
+// ---------- Registro de pantallas de juego real ----------
+// Los juegos sin entrada aquí siguen con la simulación del template.
+
+export interface GameScreenProps extends GameCallbacks {
+  /** true en pausa o con el modal de fin abierto. */
+  paused: boolean;
 }
 
-const START: Progress = { score: 0, level: 1 };
+interface GameScreenEntry {
+  Screen: ComponentType<GameScreenProps>;
+  /** Línea de ayuda bajo el CRT. */
+  controls: string;
+}
+
+const GAME_SCREENS: Partial<Record<string, GameScreenEntry>> = {
+  rocas: { Screen: RocasScreen, controls: ROCAS_CONTROLS },
+};
+
+// La simulación siempre tiene vidas; un juego real puede no informarlas.
+const START: GameStats = { score: 0, level: 1, lives: 3 };
 
 export function GamePlayer({ game }: { game: Game }) {
   const { user, saveScore } = useSession();
-  const [progress, setProgress] = useState<Progress>(START);
-  const [lives, setLives] = useState(3);
+  const entry = GAME_SCREENS[game.id];
+  const [stats, setStats] = useState<GameStats>(START);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
+  // Cambia en cada JUGAR DE NUEVO: remonta la pantalla real con una partida nueva.
+  const [runId, setRunId] = useState(0);
   // null = sin editar: el nombre sigue a la sesión (que se carga tras la hidratación).
   const [nameEdit, setNameEdit] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const name = nameEdit ?? user?.name ?? "INVITADO";
-  const { score, level } = progress;
+  const { score, level, lives } = stats;
 
-  // Simulación del template: +10..99 puntos cada 220 ms; sube de nivel cada ~2500 puntos.
+  // Simulación del template (solo juegos sin pantalla real):
+  // +10..99 puntos cada 220 ms; sube de nivel cada ~2500 puntos.
   useEffect(() => {
-    if (over || paused) return;
+    if (entry || over || paused) return;
     const t = setInterval(() => {
-      setProgress((p) => {
+      setStats((p) => {
         const next = p.score + Math.floor(10 + Math.random() * 90);
-        return { score: next, level: next % 2500 < 100 ? p.level + 1 : p.level };
+        return { ...p, score: next, level: next % 2500 < 100 ? p.level + 1 : p.level };
       });
     }, 220);
     return () => clearInterval(t);
-  }, [over, paused]);
+  }, [entry, over, paused]);
+
+  // Pausa por teclado (P / Escape) y automática al ocultar la pestaña, para todos los juegos.
+  // GamePlayer es el único dueño de la pausa; los motores solo reciben `paused`.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (over || e.repeat || (e.code !== "KeyP" && e.code !== "Escape")) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable))
+        return;
+      e.preventDefault();
+      setPaused((p) => !p);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") setPaused(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [over]);
+
+  const onGameOver = (finalScore: number) => {
+    setStats((s) => ({ ...s, score: finalScore }));
+    setOver(true);
+  };
 
   const restart = () => {
-    setProgress(START);
-    setLives(3);
+    setStats(START);
     setPaused(false);
     setOver(false);
     setSaved(false);
+    setRunId((r) => r + 1);
   };
 
   const onSave = () => {
@@ -63,10 +110,12 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="l">Puntuación</div>
             <div className="v">{score.toLocaleString("es-ES")}</div>
           </div>
-          <div className="hud-stat lives">
-            <div className="l">Vidas</div>
-            <div className="v">{"♥ ".repeat(lives).trim() || "—"}</div>
-          </div>
+          {lives !== undefined && (
+            <div className="hud-stat lives">
+              <div className="l">Vidas</div>
+              <div className="v">{"♥ ".repeat(lives).trim() || "—"}</div>
+            </div>
+          )}
           <div className="hud-stat level">
             <div className="l">Nivel</div>
             <div className="v">{String(level).padStart(2, "0")}</div>
@@ -87,13 +136,17 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          <div className="game-arena">
-            <div className="grid-floor" />
-            <div className="enemy e1" />
-            <div className="enemy e2" />
-            <div className="enemy e3" />
-            <div className="player-ship" />
-          </div>
+          {entry ? (
+            <entry.Screen key={runId} paused={paused || over} onStats={setStats} onGameOver={onGameOver} />
+          ) : (
+            <div className="game-arena">
+              <div className="grid-floor" />
+              <div className="enemy e1" />
+              <div className="enemy e2" />
+              <div className="enemy e3" />
+              <div className="player-ship" />
+            </div>
+          )}
           {paused && (
             <div className="crt-content" style={{ background: "rgba(0,0,0,0.6)", zIndex: 5 }}>
               <div>
@@ -116,6 +169,15 @@ export function GamePlayer({ game }: { game: Game }) {
           <span>CARGA · 1MB</span>
         </div>
       </div>
+
+      {entry && (
+        <p
+          className="mono"
+          style={{ textAlign: "center", fontSize: 11, color: "var(--ink-dim)", marginTop: 16, letterSpacing: "0.16em" }}
+        >
+          {entry.controls}
+        </p>
+      )}
 
       {over && (
         <div className="modal-bd">

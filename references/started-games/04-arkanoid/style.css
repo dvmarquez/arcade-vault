@@ -1,0 +1,21 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #111;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* Escala el canvas (448×512) al mayor tamaño que cabe en la ventana sin deformarlo. */
+#game {
+  width: min(100vw, calc(100vh * 448 / 512));
+  aspect-ratio: 448 / 512;
+  image-rendering: pixelated;
+  background: #000;
+}
