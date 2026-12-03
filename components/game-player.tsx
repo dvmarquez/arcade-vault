@@ -170,6 +170,15 @@ export function GamePlayer({ game }: { game: Game }) {
         </div>
       </div>
 
+      {entry && (
+        <p
+          className="mono"
+          style={{ textAlign: "center", fontSize: 11, color: "var(--ink-dim)", marginTop: 16, letterSpacing: "0.16em" }}
+        >
+          {entry.controls}
+        </p>
+      )}
+
       {over && (
         <div className="modal-bd">
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
