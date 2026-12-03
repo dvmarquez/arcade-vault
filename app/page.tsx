@@ -4,8 +4,9 @@ import { FeatureIcon, type FeatureIconKind } from "@/components/feature-icon";
 import { FloatingSilhouettes } from "@/components/floating-silhouettes";
 import { MiniCard } from "@/components/mini-card";
 import { Reveal } from "@/components/reveal";
-import { GAMES, getGame, type NeonColor } from "@/lib/games";
+import type { NeonColor } from "@/lib/games";
 import { RECENT_SCORES, TOP_PLAYERS } from "@/lib/home";
+import { getGames } from "@/lib/queries";
 
 export const metadata: Metadata = {
   // title.template del layout no aplica al segmento raíz: se escribe completo.
@@ -39,12 +40,6 @@ const FEATURES: { i: FeatureIconKind; t: string; d: string; c: NeonColor }[] = [
   },
 ];
 
-const STATS = [
-  { n: String(GAMES.length), u: "JUEGOS", s: "Y CONTANDO" },
-  { n: "MILES", u: "DE PARTIDAS", s: "JUGADAS CADA DÍA" },
-  { n: "GLOBAL", u: "RANKING", s: "COMPITE CON EL MUNDO" },
-];
-
 const PLAN_PERKS = [
   "Acceso a todos los juegos",
   "Ranking global y salón de la fama",
@@ -69,7 +64,14 @@ const FAQ = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const games = await getGames();
+  const stats = [
+    { n: String(games.length), u: "JUEGOS", s: "Y CONTANDO" },
+    { n: "MILES", u: "DE PARTIDAS", s: "JUGADAS CADA DÍA" },
+    { n: "GLOBAL", u: "RANKING", s: "COMPITE CON EL MUNDO" },
+  ];
+
   return (
     <div className="home fade-in">
       <section className="home-hero">
@@ -127,7 +129,7 @@ export default function Home() {
           <div className="section-rule" />
         </div>
         <div className="mini-rail">
-          {GAMES.slice(0, 6).map((g) => (
+          {games.slice(0, 6).map((g) => (
             <MiniCard key={g.id} game={g} />
           ))}
         </div>
@@ -140,7 +142,7 @@ export default function Home() {
 
       <Reveal className="home-stats">
         <div className="stats-inner">
-          {STATS.map((st, i) => (
+          {stats.map((st, i) => (
             <div key={st.u} className="stat-block" style={{ transitionDelay: i * 90 + "ms" }}>
               <div className="stat-n neon-yellow">{st.n}</div>
               <div className="stat-u pixel">{st.u}</div>
@@ -165,7 +167,7 @@ export default function Home() {
               {RECENT_SCORES.map((r, i) => (
                 <div key={r.player + r.gameId} className="tick-row" style={{ animationDelay: i * 60 + "ms" }}>
                   <span className={"tk-p neon-" + r.color}>{r.player}</span>
-                  <span className="tk-mid">▸ {getGame(r.gameId)?.title}</span>
+                  <span className="tk-mid">▸ {games.find((g) => g.id === r.gameId)?.title}</span>
                   <span className="tk-s">+{r.score.toLocaleString("es-ES")}</span>
                   <span className="tk-t">{r.ago}</span>
                 </div>

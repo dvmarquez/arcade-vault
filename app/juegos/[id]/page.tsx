@@ -2,19 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { GAMES, getGame, seededScores } from "@/lib/games";
+import { getGame, getGames, getLeaderboard } from "@/lib/queries";
 
-export function generateStaticParams() {
-  return GAMES.map((g) => ({ id: g.id }));
+export async function generateStaticParams() {
+  const games = await getGames();
+  return games.map((g) => ({ id: g.id }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/juegos/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const game = getGame(id);
+  const game = await getGame(id);
   return { title: game ? game.title : "Juego no encontrado" };
 }
 
 const TOP_CLASS = [" top1", " top2", " top3"];
+
+const PLAYS_FORMAT = new Intl.NumberFormat("es-ES", { notation: "compact" });
 
 // Con partialPrefetching, el App Shell es común a todos los /juegos/[id]: la lectura
 // de params va dentro de <Suspense> para no atar el shell a una URL concreta.
@@ -28,10 +31,10 @@ export default function GameDetailPage({ params }: PageProps<"/juegos/[id]">) {
 
 async function GameDetail({ params }: Pick<PageProps<"/juegos/[id]">, "params">) {
   const { id } = await params;
-  const game = getGame(id);
+  const game = await getGame(id);
   if (!game) notFound();
 
-  const scores = seededScores(id.length * 17 + 3, 10);
+  const scores = await getLeaderboard(id, 10);
 
   return (
     <div className="av-detail fade-in">
@@ -51,12 +54,12 @@ async function GameDetail({ params }: Pick<PageProps<"/juegos/[id]">, "params">)
           <div className="stat-strip">
             <div>
               <div className="l">Partidas</div>
-              <div className="v">{game.plays}</div>
+              <div className="v">{game.plays > 0 ? PLAYS_FORMAT.format(game.plays) : "—"}</div>
             </div>
             <div>
               <div className="l">Mejor global</div>
               <div className="v" style={{ color: "var(--magenta)", textShadow: "0 0 6px rgba(255,0,110,0.5)" }}>
-                {game.best.toLocaleString("es-ES")}
+                {game.best > 0 ? game.best.toLocaleString("es-ES") : "—"}
               </div>
             </div>
             <div>

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, useTransition, type ComponentType, type CSSProperties } from "react";
+import { saveScore, type SaveScoreResult } from "@/app/juegos/[id]/jugar/actions";
 import { RocasScreen } from "@/components/rocas-screen";
 import type { GameCallbacks, GameStats } from "@/lib/game-engine";
 import type { Game } from "@/lib/games";
@@ -30,7 +31,7 @@ const GAME_SCREENS: Partial<Record<string, GameScreenEntry>> = {
 const START: GameStats = { score: 0, level: 1, lives: 3 };
 
 export function GamePlayer({ game }: { game: Game }) {
-  const { user, saveScore } = useSession();
+  const { user } = useSession();
   const entry = GAME_SCREENS[game.id];
   const [stats, setStats] = useState<GameStats>(START);
   const [paused, setPaused] = useState(false);
@@ -39,7 +40,8 @@ export function GamePlayer({ game }: { game: Game }) {
   const [runId, setRunId] = useState(0);
   // null = sin editar: el nombre sigue a la sesión (que se carga tras la hidratación).
   const [nameEdit, setNameEdit] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saveResult, setSaveResult] = useState<SaveScoreResult | null>(null);
+  const [saving, startSaving] = useTransition();
   const name = nameEdit ?? user?.name ?? "INVITADO";
   const { score, level, lives } = stats;
 
@@ -87,14 +89,21 @@ export function GamePlayer({ game }: { game: Game }) {
     setStats(START);
     setPaused(false);
     setOver(false);
-    setSaved(false);
+    setSaveResult(null);
     setRunId((r) => r + 1);
   };
 
   const onSave = () => {
-    saveScore({ game: game.id, score, name });
-    setSaved(true);
+    startSaving(async () => {
+      const result = await saveScore({ gameId: game.id, name, score });
+      setSaveResult(result);
+    });
   };
+
+  const savedMsg =
+    saveResult?.status === "saved"
+      ? `▸ GUARDADO · TU MEJOR MARCA: PUESTO #${String(saveResult.rank).padStart(2, "0")}`
+      : null;
 
   return (
     <div className="av-player fade-in">
@@ -185,20 +194,34 @@ export function GamePlayer({ game }: { game: Game }) {
             <h2 id="game-over-title">FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
             <div className="final">{score.toLocaleString("es-ES")}</div>
-            {!saved ? (
-              <div className="input-row">
-                <input
-                  value={name}
-                  onChange={(e) => setNameEdit(e.target.value.toUpperCase().slice(0, 10))}
-                  placeholder="TUS INICIALES"
-                  aria-label="Tus iniciales"
-                />
-                <button type="button" className="btn yellow" onClick={onSave}>
-                  GUARDAR PUNTUACIÓN
-                </button>
-              </div>
+            {!savedMsg ? (
+              <>
+                <div className="input-row">
+                  <input
+                    value={name}
+                    onChange={(e) => setNameEdit(e.target.value.toUpperCase().slice(0, 10))}
+                    placeholder="TUS INICIALES"
+                    aria-label="Tus iniciales"
+                    disabled={saving}
+                  />
+                  <button type="button" className="btn yellow" onClick={onSave} disabled={saving}>
+                    {saving ? "GUARDANDO…" : "GUARDAR PUNTUACIÓN"}
+                  </button>
+                </div>
+                {saveResult?.status === "error" && !saving && (
+                  <p className="contact-error" role="alert">
+                    {saveResult.message}
+                  </p>
+                )}
+              </>
             ) : (
-              <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
+              <div
+                className="toast-saved"
+                role="status"
+                style={{ "--toast-ch": `${savedMsg.length}ch` } as CSSProperties}
+              >
+                {savedMsg}
+              </div>
             )}
             <div className="actions">
               <button type="button" className="btn" onClick={restart}>

@@ -815,7 +815,7 @@ a { color: inherit; text-decoration: none; }
   animation: typewriter 1.6s steps(22) forwards, caret 0.8s steps(1) infinite;
   width: 0;
 }
-@keyframes typewriter { to { width: 22ch; } }
+@keyframes typewriter { to { width: var(--toast-ch, 22ch); } }
 @keyframes caret { 50% { border-color: transparent; } }
 
 /* ===== auth ===== */
