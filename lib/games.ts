@@ -9,15 +9,15 @@ export interface Game {
   cat: Category;
   cover: string;
   color: NeonColor;
-  best: number;
-  plays: string;
+  best: number; // 0 si no hay puntuaciones
+  plays: number; // número de puntuaciones guardadas
 }
 
 export interface ScoreRow {
   rank: number;
   name: string;
   score: number;
-  date: string;
+  date: string; // dd/mm/aaaa, vía formatDate
 }
 
 export const GAMES: Game[] = [
@@ -30,7 +30,7 @@ export const GAMES: Game[] = [
     cover: "cover-bricks",
     color: "cyan",
     best: 28450,
-    plays: "12.4K",
+    plays: 12400,
   },
   {
     id: "caida",
@@ -41,7 +41,7 @@ export const GAMES: Game[] = [
     cover: "cover-tetro",
     color: "magenta",
     best: 184220,
-    plays: "31.8K",
+    plays: 31800,
   },
   {
     id: "serpentina",
@@ -52,7 +52,7 @@ export const GAMES: Game[] = [
     cover: "cover-snake",
     color: "green",
     best: 7820,
-    plays: "9.1K",
+    plays: 9100,
   },
   {
     id: "gloton",
@@ -63,7 +63,7 @@ export const GAMES: Game[] = [
     cover: "cover-glot",
     color: "yellow",
     best: 96400,
-    plays: "27.2K",
+    plays: 27200,
   },
   {
     id: "invasores",
@@ -74,7 +74,7 @@ export const GAMES: Game[] = [
     cover: "cover-invaders",
     color: "green",
     best: 54190,
-    plays: "18.0K",
+    plays: 18000,
   },
   {
     id: "rocas",
@@ -85,7 +85,7 @@ export const GAMES: Game[] = [
     cover: "cover-rocas",
     color: "yellow",
     best: 41200,
-    plays: "15.6K",
+    plays: 15600,
   },
   {
     id: "ranaria",
@@ -96,7 +96,7 @@ export const GAMES: Game[] = [
     cover: "cover-rana",
     color: "green",
     best: 18900,
-    plays: "6.4K",
+    plays: 6400,
   },
   {
     id: "duelo-pixel",
@@ -107,7 +107,7 @@ export const GAMES: Game[] = [
     cover: "cover-duelo",
     color: "cyan",
     best: 24,
-    plays: "4.2K",
+    plays: 4200,
   },
 ];
 
@@ -115,6 +115,18 @@ export const CATS = ["TODOS", "ARCADE", "PUZZLE", "SHOOTER", "VERSUS"] as const 
   "TODOS",
   ...Category[],
 ];
+
+const DATE_FORMAT = new Intl.DateTimeFormat("es-ES", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** dd/mm/aaaa en UTC, para que servidor y cliente pinten la misma fecha. */
+export function formatDate(iso: string): string {
+  return DATE_FORMAT.format(new Date(iso));
+}
 
 export const PLAYERS: readonly string[] = [
   "PX_KAI", "NEONFOX", "Z3R0COOL", "M00NRYU", "VAULT_07", "GLITCHA",
